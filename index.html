@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Übersicht">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1B2A41">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACj0lEQVR4nO3cwU0cQRBAUbCcBRmQgw/k4psjQD5bROCbs3FiTmD/ane2RzVj3rvDtrq/hkHQ9fzy+vYEl3yZXgDHJQ6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImDJA6SOEjiIImD9HV6AU9/fv+cXsJxff/xa/DTh58cyrhudn8m41DGLQZ3aSwOZdxuaq+8kJLEQRIHSRwkcZDEQRIHSRwkcZDEQRqLY/bvjecytVeTTw593GJwl4Z/rOjjutn9eX55fRv8eI7MCylJHCRxkMRBEgdJHCRxkMRBEgdJHCRxkMRBEgdJHCRxkMRBMtnn0Ez2IZnswzUm+3CNyT4cjjhI4iCJgyQOkjhI4iCJgyQOkjhIJvucgMk+XGayD5eZ7MNBeSEliYMkDpI4SOIgiYMkDpI4SOIgiYM0f1f2P/b+/u2RL//4+LtqJdt4cuzlwTKWfIcHiWMXq851tg9xrLf2RAf7EMdie5zlVB/iIM3/tnK6WQyf57/XTPa52xnXvI3JPlucd+V3Mdlno7Ov/xZeSEniIImDJA6SOEjiIImDJA6SOEjiIJnss9HZ138Lk322OO/K72Kyz93OuOZt5v/Z5/Ps9el4ISWJY7E9biJN3W4Sx3prz3Lw3ps4drHqRGdvRIpjL4+f6/hdWXNISZ4cJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQxEESB0kcJHGQ/gGOll7bWz3abwAAAABJRU5ErkJggg==">
 <title>Wochenübersicht</title>
 <style>
@@ -106,7 +107,7 @@ html:has(dialog[open]){overflow:hidden}
 </div>
 </div>
 <div id="list" data-t="woche such"></div>
-<p id="cnt" data-t="woche such"></p>
+<p id="cnt" data-t="woche such" aria-live="polite"></p>
 <button class="btn p" id="wc" data-t="woche" style="width:100%;margin-top:14px">Woche abschließen</button>
 <div data-t="ber"><h2 class="k">Bericht erstellen</h2><p id="bz" class="hint"></p>
 <div class="btns">
@@ -116,11 +117,12 @@ html:has(dialog[open]){overflow:hidden}
 <button class="btn" id="bm">Als Markdown kopieren</button>
 <button class="btn" id="bn" style="grid-column:1/-1">Bearbeiteten Bericht einlesen</button>
 </div></div>
-<div data-t="set"><h2 class="k">Wochenwechsel</h2><label class="tg" style="margin-bottom:10px"><input type="checkbox" id="ao"><span class="sw"></span>Offene Einträge automatisch übernehmen</label><p class="hint">Offene und „In Klärung“-Einträge früherer Wochen wandern beim Öffnen in die aktuelle Woche, mit Vermerk „aus KW …“.</p>
+<div data-t="set"><h2 class="k">Berichtsvorlage</h2><label class="f"><select id="vl"><option value="ausf">Ausführlich (mit Details, Kontakt, Notiz)</option><option value="komp">Kompakt (Titel, Status, Datum)</option></select></label><p class="hint">Gilt für HTML statisch, PDF und Markdown. Der interaktive Bericht behält immer alle Angaben.</p>
+<h2 class="k">Wochenwechsel</h2><label class="tg" style="margin-bottom:10px"><input type="checkbox" id="ao"><span class="sw"></span>Offene Einträge automatisch übernehmen</label><p class="hint">Offene und „In Klärung“-Einträge früherer Wochen wandern beim Öffnen in die aktuelle Woche, mit Vermerk „aus KW …“.</p>
 <h2 class="k">Sicherung</h2>
 <div class="btns"><button class="btn" id="bb">Backup speichern</button><button class="btn" id="bl">Backup laden</button></div>
 <p id="bk"></p>
-<h2 class="k">Info</h2><p class="hint">Version 15 (Tastatur verdeckt Eingabefelder nicht mehr)</p></div>
+<h2 class="k">Info</h2><p class="hint">Version 16 (Berichtsvorlage, Seitenzahlen im PDF, installierbar)</p></div>
 </div>
 <button class="fab" id="add">+ Neuer Eintrag</button>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -188,13 +190,13 @@ const mig=()=>{S.v=2;S.items.forEach(i=>{if(!i.kw)i.kw=wk(i.datum||today())});sa
 const ZT=()=>SM?(Q?"Suche „"+Q+"“ (alle Wochen)":"Alle Wochen"):kl(SEL)+" · "+rg(SEL);
 const VIEW=()=>{const q=Q.toLowerCase(),s=$("#fs").value;return S.items.filter(i=>(q?[i.titel,i.details,i.kontakt,i.notiz,fd(i.datum),i.status].join(" ").toLowerCase().includes(q):(SM||kwOf(i)===SEL))&&(!s||(s==="-"?!i.status:i.status===s)))};
 function wkbar(){const c=wk(today()),m={};m[c]=0;m[SEL]=m[SEL]||0;S.items.forEach(i=>{const w=kwOf(i);m[w]=(m[w]||0)+((i.status==="Offen"||i.status==="In Klärung")?1:0)});
-$("#wk").innerHTML=Object.keys(m).sort().map(w=>`<button data-w="${w}" class="${w===SEL&&!Q?"on":""}">${kl(w)}<small>${m[w]} offen</small></button>`).join("");
+$("#wk").innerHTML=Object.keys(m).sort().map(w=>`<button data-w="${w}" class="${w===SEL&&!Q?"on":""}" aria-pressed="${w===SEL&&!Q}">${kl(w)}<small>${m[w]} offen</small></button>`).join("");
 const b=$("#wk .on");if(b)$("#wk").scrollLeft=b.offsetLeft-$("#wk").clientWidth/2+b.offsetWidth/2;
 $("#wt").textContent=Q?"Suche in allen Wochen":kl(SEL)+" · "+rg(SEL)+(SEL===c?" (aktuell)":"")}
 function fillKw(w){const s=new Set([w,SEL]),ys=new Set([SEL.slice(0,4),w.slice(0,4)]);S.items.forEach(i=>s.add(kwOf(i)));ys.forEach(y=>{for(let n=1;n<=+wk(y+"-12-28").slice(6);n++)s.add(y+"-W"+String(n).padStart(2,"0"))});$("#kw").innerHTML=[...s].sort().map(x=>`<option value="${x}">${kl(x)} · ${rg(x)}</option>`).join("");$("#kw").value=w}
-let VIS=[];const pub=()=>VIEW().filter(i=>!i.intern),strip=s=>String(s).replace(/\*\*(.+?)\*\*/g,"$1").replace(/__(.+?)__/g,"$1").replace(/~~(.+?)~~/g,"$1").replace(/!!(.+?)!!/g,(m,a)=>a.toUpperCase()).replace(/\*(\S(?:[^*]*\S)?)\*/g,"$1"),mdf=s=>s.replace(/__(.+?)__/g,"<u>$1</u>").replace(/!!(.+?)!!/g,(m,a)=>a.toUpperCase());
+let VIS=[];const pubF=()=>VIEW().filter(i=>!i.intern),pub=()=>pubF().map(i=>S.meta.vl==="komp"?Object.assign({},i,{details:"",kontakt:"",notiz:""}):i),strip=s=>String(s).replace(/\*\*(.+?)\*\*/g,"$1").replace(/__(.+?)__/g,"$1").replace(/~~(.+?)~~/g,"$1").replace(/!!(.+?)!!/g,(m,a)=>a.toUpperCase()).replace(/\*(\S(?:[^*]*\S)?)\*/g,"$1"),mdf=s=>s.replace(/__(.+?)__/g,"<u>$1</u>").replace(/!!(.+?)!!/g,(m,a)=>a.toUpperCase());
 function mv(id,d){const k=VIS.findIndex(x=>x.id===id),nb=VIS[k+d];if(!nb)return;const a=S.items.indexOf(VIS[k]),b=S.items.indexOf(nb);[S.items[a],S.items[b]]=[S.items[b],S.items[a]];save();render()}
-function render(){wkbar();$("#bz").textContent="Gilt für: "+ZT()+" · "+pub().length+" Einträge (ohne interne)";
+function render(){wkbar();$("#bz").textContent="Gilt für: "+ZT()+" · "+pub().length+" Einträge (ohne interne) · Vorlage: "+(S.meta.vl==="komp"?"kompakt":"ausführlich");
 const v=VIEW().filter(i=>!($("#fo").checked&&i.status==="Erledigt")&&!($("#fw").checked&&!i.wichtig)).sort(SM?(a,b)=>kwOf(b).localeCompare(kwOf(a))||rank(a,b):rank);
 const man=S.meta.so==="man";$("#list").innerHTML=v.length?v.map((i,n)=>(SM&&(!n||kwOf(v[n-1])!==kwOf(i))?`<h3 class="wh">${kl(kwOf(i))} · ${rg(kwOf(i))}</h3>`:"")+`<div class="row r k${sc(i.status)}${i.mark?" mk":""}" data-id="${i.id}" style="--i:${Math.min(n,8)}"><div class="top"><b>${esc(i.titel)}</b>${i.wichtig?'<span class="imp">Wichtig</span>':""}${i.intern?'<span class="imp">Intern</span>':""}${man?`<span class="mv"><button data-mv="${i.id}" data-d="-1" aria-label="nach oben">▲</button><button data-mv="${i.id}" data-d="1" aria-label="nach unten">▼</button></span>`:""}</div><div class="sub"><span class="chip s${sc(i.status)}">${esc(i.status)||"&nbsp;"}</span><span>${fd(i.datum)}</span>${i.von?`<span>· aus ${esc(i.von)}</span>`:""}${i.geaendert?`<span>· geändert ${fd(i.geaendert)}</span>`:""}</div>${i.details?`<p>${fmt(i.details)}</p>`:""}${i.kontakt?`<p>Kontakt: ${esc(i.kontakt)}</p>`:""}${i.notiz?`<p>Notiz: ${esc(i.notiz)}</p>`:""}</div>`).join(""):`<p class="empty">Keine Einträge in dieser Auswahl.</p>`;
 VIS=v;const ni=S.items.filter(i=>i.intern).length;$("#cnt").textContent=`${v.length} von ${S.items.length} Einträgen`+(ni?` · ${ni} intern (nicht im Bericht)`:"");
@@ -218,7 +220,7 @@ $("#ei").oninput=e=>{S.meta.ei=e.target.value;save()};
 $("#ko").oninput=e=>{S.meta.ko=e.target.value;save()};
 $("#br").oninput=e=>{S.meta.br=e.target.value;save()};
 $("#so").onchange=e=>{S.meta.so=e.target.value;save();render()};
-const fill=()=>{$("#tt").value=S.meta.tt||"";$("#zt").value=S.meta.zt;$("#vt").value=S.meta.vt;$("#ei").value=S.meta.ei;$("#ko").value=S.meta.ko;$("#br").value=S.meta.br||"";$("#so").value=S.meta.so;$("#ao").checked=S.meta.ao!==false};fill();
+const fill=()=>{$("#tt").value=S.meta.tt||"";$("#zt").value=S.meta.zt;$("#vt").value=S.meta.vt;$("#ei").value=S.meta.ei;$("#ko").value=S.meta.ko;$("#br").value=S.meta.br||"";$("#so").value=S.meta.so;$("#ao").checked=S.meta.ao!==false;$("#vl").value=S.meta.vl||"ausf"};fill();
 function rep(){
 const P=pub(),act=P.filter(i=>i.status!=="Erledigt").sort(rank),imp=act.filter(i=>i.wichtig),inf=act.filter(i=>!i.wichtig&&(i.status==="Info"||!i.status)),rest=act.filter(i=>!i.wichtig&&i.status!=="Info"&&i.status),done=P.filter(i=>i.status==="Erledigt").sort(rank);
 const md=(t,a)=>a.length?`\n## ${t}\n`+a.map(i=>`- **${i.titel}** (${[i.status,fd(i.datum)].filter(Boolean).join(", ")})${i.details?": "+mdf(i.details.replace(/\n/g," ")):""}${i.kontakt?" (Kontakt: "+i.kontakt+")":""}${i.notiz?" (Notiz: "+i.notiz.replace(/\n/g," ")+")":""}`).join("\n")+"\n":"";
@@ -243,6 +245,7 @@ const sec=(t,a)=>{if(!a.length)return;ln(t,14,1,6);a.forEach(i=>{ln(i.titel,12,1
 if(P.length){sec("Das Wichtigste",imp);sec("Offen und in Klärung",rest);sec("Zur Information",inf);sec("Erledigt",done)}else ln("Keine Einträge.",11,0,0);
 if(S.meta.br){y-=10;ln(S.meta.br,10,0,0,"0.2 0.2 0.18")}
 nl();
+pg=pg.map((c,i)=>c+"\nBT /F1 9 Tf 0.2 0.2 0.18 rg "+M+" 30 Td ("+pe("Seite "+(i+1)+" von "+pg.length+"  |  Erstellt am "+fd(today()))+") Tj ET");
 const N=4+pg.length*2,ob=[];
 ob[1]="<</Type/Catalog/Pages 2 0 R>>";
 ob[2]=`<</Type/Pages/Kids [${pg.map((_,i)=>`${5+2*i} 0 R`).join(" ")}]/Count ${pg.length}>>`;
@@ -388,7 +391,7 @@ window.onafterprint=()=>{document.title=TT();draw();document.documentElement.dat
 $("#rt").value=TT();setT();$("#rt").oninput=e=>{D.meta.tt=e.target.value.trim();setT();keep()};
 draw();
 }
-function ivDoc(ia){const P={meta:Object.assign({},S.meta,{zt:ZT()}),items:pub()},r=ivHtml(P,{fs:"all",openImp:!ia}),D=JSON.stringify({meta:P.meta,items:P.items,stamp:Date.now()}).replace(/</g,"\\u003c");
+function ivDoc(ia){const P={meta:Object.assign({},S.meta,{zt:ZT()}),items:ia?pubF():pub()},r=ivHtml(P,{fs:"all",openImp:!ia}),D=JSON.stringify({meta:P.meta,items:P.items,stamp:Date.now()}).replace(/</g,"\\u003c");
 return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${r.tt}</title><style>${IVCSS}</style></head><body>${ivBody(r,ia)}`+(ia?`<script type="application/json" id="dj">${D}<\/script><script>document.documentElement.className="js";const ivHtml=${ivHtml.toString()};(${viewer.toString()})(JSON.parse(document.getElementById("dj").textContent))<\/script>`:"")+`</body></html>`}
 const fnm=t=>(t||"").replace(/[äÄöÖüÜß]/g,c=>({"ä":"ae","Ä":"Ae","ö":"oe","Ö":"Oe","ü":"ue","Ü":"Ue","ß":"ss"})[c]).replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"Rueckkehr-Uebersicht";
 let OF=null,fnEdit=false;
@@ -430,6 +433,7 @@ $("#add").hidden=!(k==="woche"||k==="such");$("h1").textContent=TN[k]||S.meta.tt
 $("#tbar").onclick=e=>{const b=e.target.closest("button");if(b)tab(b.dataset.k)};
 let TO;const toast=(m,b,f)=>{clearTimeout(TO);const e=$("#toast");e.innerHTML="<span>"+esc(m)+"</span>"+(b?"<button>"+b+"</button>":"");e.hidden=false;if(b)e.querySelector("button").onclick=()=>{e.hidden=true;f()};TO=setTimeout(()=>e.hidden=true,8000)};
 const carry=()=>{if(S.meta.ao===false)return 0;const c=wk(today());let n=0;S.items.forEach(i=>{if((i.status==="Offen"||i.status==="In Klärung")&&kwOf(i)<c){i.von=kl(kwOf(i));i.kw=c;i.geaendert=today();n++}});if(n)save();return n};
+$("#vl").onchange=e=>{S.meta.vl=e.target.value;save();render()};
 $("#ao").onchange=e=>{S.meta.ao=e.target.checked;save();const n=carry();if(n)toast(n+" offene Einträge in "+kl(wk(today()))+" übernommen");render()};
 let CW=wk(today());document.addEventListener("visibilitychange",()=>{if(document.hidden)return;const c=wk(today());if(c!==CW){CW=c;SEL=c;const n=carry();if(n)toast(n+" offene Einträge übernommen");render()}});
 if(LS0)idbGet().then(r=>{if(r&&Array.isArray(r.items)&&r.items.length&&!S.items.length){S={meta:Object.assign(S.meta,r.meta),items:r.items};mig();fill();render();toast("Daten aus der Zweitkopie wiederhergestellt")}});
