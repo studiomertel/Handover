@@ -75,6 +75,11 @@ h3.wh{font-size:.8rem;margin:18px 0 8px;text-transform:uppercase;letter-spacing:
 #tbar button{font:inherit;font-size:.72rem;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:48px;border:0;border-radius:7px;background:transparent;color:var(--mute);cursor:pointer}
 #tbar button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #tbar button.on{background:var(--acc);color:var(--acc-ink)}
+.toast{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:.9rem}
+.toast button{font:inherit;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;padding:6px 12px;cursor:pointer}
+dialog{max-height:calc(var(--vh,100dvh) - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+dialog.kb{top:var(--vt,0px);bottom:auto;margin:8px auto 0}
+html:has(dialog[open]){overflow:hidden}
 </style>
 </head>
 <body>
@@ -111,12 +116,14 @@ h3.wh{font-size:.8rem;margin:18px 0 8px;text-transform:uppercase;letter-spacing:
 <button class="btn" id="bm">Als Markdown kopieren</button>
 <button class="btn" id="bn" style="grid-column:1/-1">Bearbeiteten Bericht einlesen</button>
 </div></div>
-<div data-t="set"><h2 class="k">Sicherung</h2>
+<div data-t="set"><h2 class="k">Wochenwechsel</h2><label class="tg" style="margin-bottom:10px"><input type="checkbox" id="ao"><span class="sw"></span>Offene Einträge automatisch übernehmen</label><p class="hint">Offene und „In Klärung“-Einträge früherer Wochen wandern beim Öffnen in die aktuelle Woche, mit Vermerk „aus KW …“.</p>
+<h2 class="k">Sicherung</h2>
 <div class="btns"><button class="btn" id="bb">Backup speichern</button><button class="btn" id="bl">Backup laden</button></div>
 <p id="bk"></p>
-<h2 class="k">Info</h2><p class="hint">Version 13 (Hauptmenü, eigener Reiter für Bericht und Einstellungen)</p></div>
+<h2 class="k">Info</h2><p class="hint">Version 15 (Tastatur verdeckt Eingabefelder nicht mehr)</p></div>
 </div>
 <button class="fab" id="add">+ Neuer Eintrag</button>
+<div id="toast" class="toast" role="status" hidden></div>
 <nav id="tbar" aria-label="Hauptmenü">
 <button data-k="woche"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Woche</button>
 <button data-k="such"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Suche</button>
@@ -153,10 +160,16 @@ h3.wh{font-size:.8rem;margin:18px 0 8px;text-transform:uppercase;letter-spacing:
 const K="rueckkehr-v1",$=s=>document.querySelector(s),ST=["Offen","In Klärung","Info","","Erledigt"],sc=s=>{const k={"Offen":0,"In Klärung":1,"Erledigt":2,"Info":3}[s];return k===undefined?4:k},so=s=>{const k=ST.indexOf(s);return k<0?3:k};
 const fmt=s=>esc(s).split("\n").map(l=>l.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/__(.+?)__/g,"<u>$1</u>").replace(/~~(.+?)~~/g,"<s>$1</s>").replace(/!!(.+?)!!/g,'<span class="bk">$1</span>').replace(/\*(\S(?:[^*]*\S)?)\*/g,"<em>$1</em>")).join("\n");
 let S={meta:{tt:"",zt:"",vt:"",ei:"",ko:"",br:"",so:"st",bk:""},items:[]},cur=null;
+let LS0=true;try{LS0=!localStorage.getItem(K)}catch(e){}
 try{const r=JSON.parse(localStorage.getItem(K));if(r&&Array.isArray(r.items))S={meta:Object.assign(S.meta,r.meta),items:r.items}}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 try{navigator.serviceWorker&&navigator.serviceWorker.register("sw.js")}catch(e){}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){alert("Speichern nicht möglich. Bitte sofort ein Backup sichern.")}};
+const idb=()=>new Promise((r,j)=>{const q=indexedDB.open("rueckkehr",1);q.onupgradeneeded=()=>q.result.createObjectStore("s");q.onsuccess=()=>r(q.result);q.onerror=()=>j()});
+const idbPut=async v=>{try{(await idb()).transaction("s","readwrite").objectStore("s").put(v,"S")}catch(e){}};
+const idbGet=async()=>{try{const d=await idb();return await new Promise(r=>{const q=d.transaction("s").objectStore("s").get("S");q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}};
+const ST5=["Offen","In Klärung","Info","","Erledigt"];
+const clean=a=>{if(!Array.isArray(a))throw 0;return a.map((x,n)=>{if(!x||typeof x!=="object"||typeof x.titel!=="string")throw 0;return Object.assign({},x,{id:String(x.id||Date.now().toString(36)+n),datum:/^\d{4}-\d\d-\d\d$/.test(x.datum)?x.datum:"",status:ST5.includes(x.status)?x.status:"",wichtig:!!x.wichtig,intern:!!x.intern,mark:!!x.mark,details:String(x.details||""),kontakt:String(x.kontakt||""),notiz:String(x.notiz||"")})})};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S));idbPut(S)}catch(e){alert("Speichern nicht möglich. Bitte sofort ein Backup sichern.")}};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fd=d=>d?d.split("-").reverse().join("."):"";
 const today=()=>{const t=new Date();return new Date(t-t.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -171,7 +184,7 @@ SEL=wk(today());
 const kl=w=>"KW "+ +w.slice(6)+(w.slice(0,4)!==SEL.slice(0,4)?" / "+w.slice(2,4):"");
 const rg=w=>{const a=mon(w),b=new Date(a);b.setDate(b.getDate()+4);const f=d=>String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+".";return f(a)+" – "+f(b)+b.getFullYear()};
 const kwOf=i=>i.kw||wk(i.datum||today());
-const mig=()=>{S.items.forEach(i=>{if(!i.kw)i.kw=wk(i.datum||today())});save()};mig();
+const mig=()=>{S.v=2;S.items.forEach(i=>{if(!i.kw)i.kw=wk(i.datum||today())});save()};mig();
 const ZT=()=>SM?(Q?"Suche „"+Q+"“ (alle Wochen)":"Alle Wochen"):kl(SEL)+" · "+rg(SEL);
 const VIEW=()=>{const q=Q.toLowerCase(),s=$("#fs").value;return S.items.filter(i=>(q?[i.titel,i.details,i.kontakt,i.notiz,fd(i.datum),i.status].join(" ").toLowerCase().includes(q):(SM||kwOf(i)===SEL))&&(!s||(s==="-"?!i.status:i.status===s)))};
 function wkbar(){const c=wk(today()),m={};m[c]=0;m[SEL]=m[SEL]||0;S.items.forEach(i=>{const w=kwOf(i);m[w]=(m[w]||0)+((i.status==="Offen"||i.status==="In Klärung")?1:0)});
@@ -196,7 +209,7 @@ $("#ok").onclick=()=>{const t=$("#ti").value.trim();if(!t){$("#ti").focus();retu
 const o={datum:$("#da").value||today(),titel:t,status:$("#st").value,wichtig:$("#wi").checked,details:$("#de").value.trim(),kontakt:$("#kt").value.trim(),intern:$("#in").checked,mark:$("#mkd").checked,notiz:$("#nz").value.trim(),geaendert:today(),kw:$("#kw").value||SEL};
 if(cur)Object.assign(S.items.find(x=>x.id===cur),o);else S.items.push(Object.assign({id:Date.now().toString(36)},o));
 SEL=o.kw;Q="";$("#q").value="";save();render();$("#dlg").close()};
-$("#del").onclick=()=>{if(confirm("Eintrag löschen?")){S.items=S.items.filter(x=>x.id!==cur);save();render();$("#dlg").close()}};
+$("#del").onclick=()=>{const it=S.items.find(x=>x.id===cur),ix=S.items.indexOf(it);S.items.splice(ix,1);save();render();$("#dlg").close();toast("Eintrag gelöscht","Rückgängig",()=>{S.items.splice(Math.min(ix,S.items.length),0,it);save();render()})};
 $("#fo").onchange=$("#fw").onchange=render;
 $("#tt").oninput=e=>{S.meta.tt=e.target.value;save()};
 $("#zt").oninput=e=>{S.meta.zt=e.target.value;save()};
@@ -205,7 +218,7 @@ $("#ei").oninput=e=>{S.meta.ei=e.target.value;save()};
 $("#ko").oninput=e=>{S.meta.ko=e.target.value;save()};
 $("#br").oninput=e=>{S.meta.br=e.target.value;save()};
 $("#so").onchange=e=>{S.meta.so=e.target.value;save();render()};
-const fill=()=>{$("#tt").value=S.meta.tt||"";$("#zt").value=S.meta.zt;$("#vt").value=S.meta.vt;$("#ei").value=S.meta.ei;$("#ko").value=S.meta.ko;$("#br").value=S.meta.br||"";$("#so").value=S.meta.so};fill();
+const fill=()=>{$("#tt").value=S.meta.tt||"";$("#zt").value=S.meta.zt;$("#vt").value=S.meta.vt;$("#ei").value=S.meta.ei;$("#ko").value=S.meta.ko;$("#br").value=S.meta.br||"";$("#so").value=S.meta.so;$("#ao").checked=S.meta.ao!==false};fill();
 function rep(){
 const P=pub(),act=P.filter(i=>i.status!=="Erledigt").sort(rank),imp=act.filter(i=>i.wichtig),inf=act.filter(i=>!i.wichtig&&(i.status==="Info"||!i.status)),rest=act.filter(i=>!i.wichtig&&i.status!=="Info"&&i.status),done=P.filter(i=>i.status==="Erledigt").sort(rank);
 const md=(t,a)=>a.length?`\n## ${t}\n`+a.map(i=>`- **${i.titel}** (${[i.status,fd(i.datum)].filter(Boolean).join(", ")})${i.details?": "+mdf(i.details.replace(/\n/g," ")):""}${i.kontakt?" (Kontakt: "+i.kontakt+")":""}${i.notiz?" (Notiz: "+i.notiz.replace(/\n/g," ")+")":""}`).join("\n")+"\n":"";
@@ -393,7 +406,7 @@ b.textContent="Kopiert";setTimeout(()=>b.textContent="Als Markdown kopieren",160
 $("#bb").onclick=async()=>{await out(`Rueckkehr-Backup-${today()}.json`,JSON.stringify(S,null,1),"application/json");S.meta.bk=today();save();render()};
 $("#bl").onclick=()=>$("#imp").click();
 $("#imp").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-try{const j=JSON.parse(await f.text());if(!Array.isArray(j.items))throw 0;
+try{const j=JSON.parse(await f.text());j.items=clean(j.items);
 if(!confirm(`Aktuelle Liste durch das Backup ersetzen (${j.items.length} Einträge)?`))return;
 S={meta:Object.assign({zt:"",vt:"",ei:"",ko:"",br:"",so:"st",bk:""},j.meta),items:j.items};mig();fill();render()}catch(x){alert("Diese Datei ist kein gültiges Backup.")}};
 $("#fb").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=$("#de"),m=b.dataset.m,a=t.selectionStart,z=t.selectionEnd,v=t.value;t.value=v.slice(0,a)+m+v.slice(a,z)+m+v.slice(z);t.focus();t.setSelectionRange(a+m.length,z+m.length)};
@@ -415,7 +428,19 @@ document.querySelectorAll("[data-t]").forEach(e=>e.hidden=!e.dataset.t.split(" "
 document.querySelectorAll("#tbar button").forEach(b=>{const on=b.dataset.k===k;b.classList.toggle("on",on);b.setAttribute("aria-current",on?"page":"false")});
 $("#add").hidden=!(k==="woche"||k==="such");$("h1").textContent=TN[k]||S.meta.tt||"Wochenübersicht";scrollTo(0,0);render();if(k==="such")$("#q").focus()}
 $("#tbar").onclick=e=>{const b=e.target.closest("button");if(b)tab(b.dataset.k)};
+let TO;const toast=(m,b,f)=>{clearTimeout(TO);const e=$("#toast");e.innerHTML="<span>"+esc(m)+"</span>"+(b?"<button>"+b+"</button>":"");e.hidden=false;if(b)e.querySelector("button").onclick=()=>{e.hidden=true;f()};TO=setTimeout(()=>e.hidden=true,8000)};
+const carry=()=>{if(S.meta.ao===false)return 0;const c=wk(today());let n=0;S.items.forEach(i=>{if((i.status==="Offen"||i.status==="In Klärung")&&kwOf(i)<c){i.von=kl(kwOf(i));i.kw=c;i.geaendert=today();n++}});if(n)save();return n};
+$("#ao").onchange=e=>{S.meta.ao=e.target.checked;save();const n=carry();if(n)toast(n+" offene Einträge in "+kl(wk(today()))+" übernommen");render()};
+let CW=wk(today());document.addEventListener("visibilitychange",()=>{if(document.hidden)return;const c=wk(today());if(c!==CW){CW=c;SEL=c;const n=carry();if(n)toast(n+" offene Einträge übernommen");render()}});
+if(LS0)idbGet().then(r=>{if(r&&Array.isArray(r.items)&&r.items.length&&!S.items.length){S={meta:Object.assign(S.meta,r.meta),items:r.items};mig();fill();render();toast("Daten aus der Zweitkopie wiederhergestellt")}});
+const nc=carry();fill();
+const vv=window.visualViewport,root=document.documentElement;
+function fit(sc){if(!vv)return;root.style.setProperty("--vh",vv.height+"px");root.style.setProperty("--vt",vv.offsetTop+"px");const d=document.querySelector("dialog[open]");if(!d)return;const k=innerHeight-vv.height>120;d.classList.toggle("kb",k);const a=document.activeElement;if(k&&!sc&&a&&d.contains(a))setTimeout(()=>a.scrollIntoView({block:"center",behavior:"smooth"}),60)}
+if(vv){vv.addEventListener("resize",()=>fit());vv.addEventListener("scroll",()=>fit(1))}
+document.addEventListener("focusin",e=>{if(e.target.closest("dialog"))setTimeout(fit,350)});
+document.querySelectorAll("dialog").forEach(d=>d.addEventListener("close",()=>{d.classList.remove("kb");fit(1)}));
 tab("woche");
+if(nc)toast(nc+" offene Einträge in "+kl(SEL)+" übernommen");else{const b=S.meta.bk;if(!b||(Date.now()-new Date(b))/864e5>7)setTimeout(()=>toast("Backup fehlt oder ist älter als 7 Tage","Einstellungen",()=>tab("set")),600)}
 </script>
 </body>
 </html>
