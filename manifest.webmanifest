@@ -1,0 +1,22 @@
+{
+ "name": "Wochenübersicht",
+ "short_name": "Übersicht",
+ "lang": "de",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#B7BFBC",
+ "theme_color": "#1B2A41",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
