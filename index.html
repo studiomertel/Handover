@@ -103,6 +103,12 @@ button,.row,#tbar button,.wkb button{-webkit-tap-highlight-color:transparent;tou
 .wg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.wg button,.yn button{min-width:44px;min-height:44px;font:inherit;font-size:.85rem;border:0;border-radius:8px;background:var(--card);color:var(--ink)}.wg small{display:block}.wg .cur{box-shadow:inset 0 0 0 2px var(--ink)}.wg .on{background:var(--acc);color:var(--acc-ink)}
 .yn{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .dh{position:sticky;top:-18px;z-index:2;margin:-18px -18px 12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#1B2A41;z-index:8}
+@media(prefers-color-scheme:dark){body::before{background:var(--bg)}}
+dialog{top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);max-height:calc(var(--vh,100dvh) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);overflow-x:hidden}
+dialog.kb{top:calc(var(--vt,0px) + env(safe-area-inset-top,0px));bottom:auto}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:44px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 </style>
 </head>
 <body>
@@ -153,7 +159,7 @@ button,.row,#tbar button,.wkb button{-webkit-tap-highlight-color:transparent;tou
 <h2 class="k">Sicherung</h2>
 <div class="btns"><button class="btn" id="bb">Backup speichern</button><button class="btn" id="bl">Backup laden</button></div>
 <p id="bk"></p>
-<h2 class="k">Info</h2><p class="hint">Version 21 (Berichtsregeln, Darstellung, Zähler, flache Optik)</p></div>
+<h2 class="k">Info</h2><p class="hint">Version 22 (Berichtsregeln, Darstellung, Zähler, flache Optik)</p></div>
 </div>
 <button class="fab" id="add">+ Neuer Eintrag</button>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -190,7 +196,7 @@ button,.row,#tbar button,.wkb button{-webkit-tap-highlight-color:transparent;tou
 <input type="file" id="imh" accept=".html,text/html" hidden>
 <script>
 const K="rueckkehr-v1",$=s=>document.querySelector(s),ST=["Offen","In Klärung","Info","","Erledigt"],sc=s=>{const k={"Offen":0,"In Klärung":1,"Erledigt":2,"Info":3}[s];return k===undefined?4:k},so=s=>{const k=ST.indexOf(s);return k<0?3:k};
-const ml=s=>String(s).replace(/(\*\*|__|~~|!!)([\s\S]+?)\1/g,(m,k,a)=>a.split("\n").map(l=>{const p=l.match(/^(?:- |• )?/)[0],x=l.slice(p.length);return x.trim()?p+k+x+k:l}).join("\n"));
+const ml=s=>{const w=(t,k,re)=>t.replace(re,(m,a)=>a.split("\n").map(l=>{const [,p,x,q]=l.match(/^((?:- |• )?(?:\s|__|~~|!!|\*\*|\u0001)*)([\s\S]*?)((?:\s|__|~~|!!|\*\*|\u0001)*)$/);return x?p+k+x+k+q:l}).join("\n"));let t=w(String(s),"**",/\*\*([\s\S]+?)\*\*/g);t=w(t,"__",/__([\s\S]+?)__/g);t=w(t,"~~",/~~([\s\S]+?)~~/g);t=w(t,"!!",/!!([\s\S]+?)!!/g);return w(t.replace(/\*\*/g,"\u0001"),"*",/\*(?=\S)([^*]+?)\*/g).replace(/\u0001/g,"**")};
 const fmt=s=>ml(esc(s)).split("\n").map(l=>l.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/__(.+?)__/g,"<u>$1</u>").replace(/~~(.+?)~~/g,"<s>$1</s>").replace(/!!(.+?)!!/g,'<span class="bk">$1</span>').replace(/\*(\S(?:[^*]*\S)?)\*/g,"<em>$1</em>")).join("\n").replace(/^(?:- |• )(.*)$\n?/gm,'<span class="li">$1</span>');
 let S={meta:{tt:"",zt:"",vt:"",ei:"",ko:"",br:"",so:"st",bk:""},items:[]},cur=null;
 let LS0=true;try{LS0=!localStorage.getItem(K)}catch(e){}
@@ -259,7 +265,7 @@ $("#so").onchange=e=>{S.meta.so=e.target.value;save();render()};
 const fill=()=>{$("#tt").value=S.meta.tt||"";$("#zt").value=S.meta.zt;$("#vt").value=S.meta.vt;$("#ei").value=S.meta.ei;$("#ko").value=S.meta.ko;$("#br").value=S.meta.br||"";$("#so").value=S.meta.so;$("#ao").checked=S.meta.ao!==false;$("#vl").value=S.meta.vl||"ausf"};fill();
 function rep(){
 const P=pub(),act=P.filter(i=>i.status!=="Erledigt").sort(rank),imp=act.filter(i=>i.wichtig),inf=act.filter(i=>!i.wichtig&&(i.status==="Info"||!i.status)),rest=act.filter(i=>!i.wichtig&&i.status!=="Info"&&i.status),done=P.filter(i=>i.status==="Erledigt").sort(rank);
-const md=(t,a)=>a.length?`\n## ${t}\n`+a.map(i=>`- **${i.titel}** (${[i.status,fd(i.datum)].filter(Boolean).join(", ")})${i.details?": "+mdf(i.details.replace(/\n/g," ")):""}${i.kontakt?" (Kontakt: "+i.kontakt+")":""}${i.notiz?" (Notiz: "+i.notiz.replace(/\n/g," ")+")":""}`).join("\n")+"\n":"";
+const md=(t,a)=>a.length?`\n## ${t}\n`+a.map(i=>`- **${i.titel}** (${[i.status,fd(i.datum)].filter(Boolean).join(", ")})${i.details?": "+mdf(i.details.replace(/\n/g," ")):""}${i.kontakt?" (Kontakt: "+i.kontakt+")":""}${i.notiz?" (Notiz: "+mdf(i.notiz.replace(/\n/g," "))+")":""}`).join("\n")+"\n":"";
 const head=[S.meta.ei,ZT(),S.meta.vt].filter(Boolean);
 return{md:`# ${S.meta.tt||"Wochenübersicht"}\n\n${head.join("  \n")}\n`+(S.meta.ko?`\n${S.meta.ko}\n`:"")+md("Das Wichtigste",imp)+md("Offen und in Klärung",rest)+md("Zur Information",inf)+md("Erledigt",done)+(S.meta.br?"\n---\n"+S.meta.br+"\n":"")}}
 async function out(name,txt,type,ti){const f=new File([txt],name,{type});
@@ -383,6 +389,7 @@ textarea.nt{width:100%;min-height:84px;resize:vertical;font:inherit;font-size:16
 .np{display:none}
 .pr{background:var(--acc);color:var(--ai);border-color:var(--acc)}
 .hn{font-size:.8em;color:var(--mute);margin:0;text-align:center}
+.ed label.nf{display:none}.ed:has(.eb:checked) label.nf{display:block}
 .ft{text-align:center;margin:32px 0 0;padding-top:12px;border-top:1px solid var(--line);color:var(--mute);font-size:.76em;white-space:pre-wrap}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){details.it,details.kb{animation:none}.sw::after{transition:none}}
@@ -392,7 +399,7 @@ const ivBody=(r,ia)=>`<div class="w"><header class="hd"><h1>${r.tt}</h1><p class
 <details open><summary>Sichern</summary><div class="ci"><button class="pr" id="pp">Als PDF sichern (Druckfenster)</button><button id="ph">Als HTML sichern (interaktiv)</button><p class="hn">Notizen, Markierungen und Status bleiben in diesem Browser erhalten und stehen in der gesicherten HTML-Datei fest drin.</p></div></details></aside><main><div class="tb" id="tb"></div><p id="cn">${r.cn}</p><div id="ls">${r.list}</div></main></div>`:`<p class="d">Tippe auf einen Eintrag, um die Details zu sehen.</p><p id="cn">${r.cn}</p><div id="ls">${r.list}</div>`)+(r.foot?`<p class="ft">${r.foot}</p>`:"")+`</div>`;
 function ivHtml(D,f){
 const ST=["Offen","In Klärung","Info","","Erledigt"],SC=s=>{const k={"Offen":0,"In Klärung":1,"Erledigt":2,"Info":3}[s];return k===undefined?4:k},SO=s=>{const k=ST.indexOf(s);return k<0?3:k};
-const ml=s=>String(s).replace(/(\*\*|__|~~|!!)([\s\S]+?)\1/g,(m,k,a)=>a.split("\n").map(l=>{const p=l.match(/^(?:- |• )?/)[0],x=l.slice(p.length);return x.trim()?p+k+x+k:l}).join("\n"));
+const ml=s=>{const w=(t,k,re)=>t.replace(re,(m,a)=>a.split("\n").map(l=>{const [,p,x,q]=l.match(/^((?:- |• )?(?:\s|__|~~|!!|\*\*|\u0001)*)([\s\S]*?)((?:\s|__|~~|!!|\*\*|\u0001)*)$/);return x?p+k+x+k+q:l}).join("\n"));let t=w(String(s),"**",/\*\*([\s\S]+?)\*\*/g);t=w(t,"__",/__([\s\S]+?)__/g);t=w(t,"~~",/~~([\s\S]+?)~~/g);t=w(t,"!!",/!!([\s\S]+?)!!/g);return w(t.replace(/\*\*/g,"\u0001"),"*",/\*(?=\S)([^*]+?)\*/g).replace(/\u0001/g,"**")};
 const fmt=s=>ml(esc(s)).split("\n").map(l=>l.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/__(.+?)__/g,"<u>$1</u>").replace(/~~(.+?)~~/g,"<s>$1</s>").replace(/!!(.+?)!!/g,'<span class="bk">$1</span>').replace(/\*(\S(?:[^*]*\S)?)\*/g,"<em>$1</em>")).join("\n").replace(/^(?:- |• )(.*)$\n?/gm,'<span class="li">$1</span>');
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fd=d=>d?d.split("-").reverse().join("."):"";
@@ -404,7 +411,7 @@ const rs=(a,b)=>SO(a.status)-SO(b.status)||(b.wichtig?1:0)-(a.wichtig?1:0)||b.da
 const so=f.so||"st",rk=so==="alt"?(a,b)=>a.datum.localeCompare(b.datum):so==="neu"?(a,b)=>b.datum.localeCompare(a.datum):rs;
 const t=(f.t||"").toLowerCase();
 const card=(i,n)=>{const ed=f.ed,sel=ST.indexOf(i.status)<0?[i.status].concat(ST):ST;
-return '<details class="it k'+SC(i.status)+(i.wichtig?" imp":"")+(i.mark?" mk":"")+'" data-id="'+esc(i.id)+'"'+((f.open||(f.oi&&f.oi.indexOf(i.id)>-1)||(f.openImp&&i.wichtig&&i.status!=="Erledigt"))?" open":"")+' style="--i:'+Math.min(n,8)+'"><summary><span class="c s'+SC(i.status)+'">'+(esc(i.status)||"&nbsp;")+'</span><span class="wi">'+(i.wichtig?"Wichtig":"")+'</span><span class="d">'+fd(i.datum)+'</span><b class="t">'+esc(i.titel)+'</b></summary><div class="bd">'+(i.details?'<p>'+fmt(i.details)+'</p>':"")+((i.fotos||[]).length?'<div class="ph">'+i.fotos.map(id=>'<img class="pi" data-p="'+esc(id)+'" alt="Foto"'+(f.pm&&f.pm[id]?' src="'+f.pm[id]+'"':"")+'>').join("")+'</div>':"")+(i.kontakt?'<p>Kontakt: '+esc(i.kontakt)+'</p>':"")+(!i.details&&!i.kontakt?'<p class="d">Keine weiteren Details.</p>':"")+(ed?'<div class="ed"><label class="f">Status<select class="es">'+sel.map(x=>'<option value="'+esc(x)+'"'+(x===i.status?" selected":"")+'>'+(esc(x)||"&nbsp;")+'</option>').join("")+'</select></label><label class="tg"><input type="checkbox" class="em"'+(i.mark?" checked":"")+'><span class="sw"></span>Markiert</label><label class="f">Meine Notiz<textarea class="nt" placeholder="Notiz eintragen">'+esc(i.notiz)+'</textarea></label></div><p class="nv">'+(i.notiz?"Notiz: "+fmt(i.notiz):"")+'</p><p class="np"></p>':(i.notiz?'<p>Notiz: '+fmt(i.notiz)+'</p>':""))+'</div></details>'};
+return '<details class="it k'+SC(i.status)+(i.wichtig?" imp":"")+(i.mark?" mk":"")+'" data-id="'+esc(i.id)+'"'+((f.open||(f.oi&&f.oi.indexOf(i.id)>-1)||(f.openImp&&i.wichtig&&i.status!=="Erledigt"))?" open":"")+' style="--i:'+Math.min(n,8)+'"><summary><span class="c s'+SC(i.status)+'">'+(esc(i.status)||"&nbsp;")+'</span><span class="wi">'+(i.wichtig?"Wichtig":"")+'</span><span class="d">'+fd(i.datum)+'</span><b class="t">'+esc(i.titel)+'</b></summary><div class="bd">'+(i.details?'<p>'+fmt(i.details)+'</p>':"")+((i.fotos||[]).length?'<div class="ph">'+i.fotos.map(id=>'<img class="pi" data-p="'+esc(id)+'" alt="Foto"'+(f.pm&&f.pm[id]?' src="'+f.pm[id]+'"':"")+'>').join("")+'</div>':"")+(i.kontakt?'<p>Kontakt: '+esc(i.kontakt)+'</p>':"")+(!i.details&&!i.kontakt?'<p class="d">Keine weiteren Details.</p>':"")+(ed?'<div class="ed"><label class="f">Status<select class="es">'+sel.map(x=>'<option value="'+esc(x)+'"'+(x===i.status?" selected":"")+'>'+(esc(x)||"&nbsp;")+'</option>').join("")+'</select></label><label class="tg"><input type="checkbox" class="em"'+(i.mark?" checked":"")+'><span class="sw"></span>Markiert</label><label class="tg"><input type="checkbox" class="eb"><span class="sw"></span>Notiz bearbeiten</label><label class="f nf">Meine Notiz<textarea class="nt" placeholder="Notiz eintragen">'+esc(i.notiz)+'</textarea></label></div><p class="nv">'+(i.notiz?"Notiz: "+fmt(i.notiz):"")+'</p><p class="np"></p>':(i.notiz?'<p>Notiz: '+fmt(i.notiz)+'</p>':""))+'</div></details>'};
 const v=D.items.filter(i=>(!f.fw||i.wichtig)&&(!f.fm||i.mark)&&(!f.q||f.q==="alle"||(f.q==="w"?i.wichtig&&i.status!=="Erledigt":f.q==="m"?i.mark:i.status===f.q))&&(!f.fe||i.status!=="Erledigt")&&(!f.fs||f.fs==="all"||(f.fs==="none"?!i.status:i.status===f.fs))&&(!f.von||i.datum>=f.von)&&(!f.bis||i.datum<=f.bis)&&(!t||[i.titel,i.details,i.kontakt,i.notiz,fd(i.datum),i.status].join(" ").toLowerCase().includes(t))).sort(rk);
 const act=v.filter(i=>i.status!=="Erledigt"),imp=act.filter(i=>i.wichtig),inf=act.filter(i=>!i.wichtig&&(i.status==="Info"||!i.status)),rest=act.filter(i=>!i.wichtig&&i.status!=="Info"&&i.status),done=v.filter(i=>i.status==="Erledigt");
 const sec=(h,a)=>a.length?"<h2>"+h+"</h2>"+a.map(card).join(""):"";
